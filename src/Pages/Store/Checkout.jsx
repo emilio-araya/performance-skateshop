@@ -37,15 +37,27 @@ const Checkout = () => {
         }
     }, [usuario]);
 
+    const [erroresCampo, setErroresCampo] = useState({});
+
     const handleChange = (e) => {
         const { name, value } = e.target;
         setForm(prev => ({ ...prev, [name]: value }));
+        setErroresCampo(prev => (prev[name] ? { ...prev, [name]: undefined } : prev));
     };
 
-    const camposRequeridos = ['nombre', 'apellidos', 'correo', 'calle', 'comuna'];
+    const EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
 
     const validarFormulario = () => {
-        return camposRequeridos.find(campo => !form[campo] || String(form[campo]).trim() === '');
+        const nuevosErrores = {};
+        if (!form.nombre || !form.nombre.trim()) nuevosErrores.nombre = 'El nombre es obligatorio.';
+        if (!form.apellidos || !form.apellidos.trim()) nuevosErrores.apellidos = 'Los apellidos son obligatorios.';
+        if (!form.correo || !EMAIL_REGEX.test(form.correo.trim())) {
+            nuevosErrores.correo = 'Ingresa un correo con dominio válido (ej: cliente@dominio.cl).';
+        }
+        if (!form.calle || !form.calle.trim()) nuevosErrores.calle = 'Ingresa calle y número.';
+        if (!form.region || !form.region.trim()) nuevosErrores.region = 'Selecciona o ingresa una región.';
+        if (!form.comuna || !form.comuna.trim()) nuevosErrores.comuna = 'La comuna es obligatoria.';
+        return nuevosErrores;
     };
 
     const procesarCompra = async (exitoso) => {
@@ -58,11 +70,14 @@ const Checkout = () => {
                 return;
             }
 
-            const campoFaltante = validarFormulario();
-            if (campoFaltante) {
-                alert(`Completa el campo "${campoFaltante}" antes de pagar.`);
+            const errores = validarFormulario();
+            if (Object.keys(errores).length > 0) {
+                setErroresCampo(errores);
+                const primerCampo = Object.keys(errores)[0];
+                alert(`Completa el campo "${primerCampo}" antes de pagar.`);
                 return;
             }
+            setErroresCampo({});
 
             // Validar inventario contra el catálogo de la API
             const productosBodega = await getProductos();
@@ -84,6 +99,25 @@ const Checkout = () => {
                 return;
             }
 
+            const resumen = carrito.map(i => `${i.cantidad}x ${i.nombre}`).join(', ');
+            const datosDireccion = `${form.calle}, ${form.comuna}, ${form.region}`;
+
+            if (!exitoso) {
+                const pedidoRechazado = {
+                    id: 'RECHAZADO',
+                    fecha: new Date().toLocaleDateString("es-CL"),
+                    cliente: `${form.nombre} ${form.apellidos}`.trim(),
+                    correo: form.correo,
+                    direccion: datosDireccion,
+                    resumenItems: resumen,
+                    total: Number(totalPagar || 0),
+                    items: carrito,
+                    estado: "Rechazado"
+                };
+                navigate('/pago-error', { state: pedidoRechazado });
+                return;
+            }
+
             const items = carrito.map(i => ({
                 productoId: Number(i.id),
                 cantidad: Number(i.cantidad)
@@ -93,32 +127,27 @@ const Checkout = () => {
                 nombre: form.nombre,
                 apellidos: form.apellidos,
                 correo: form.correo,
-                direccion: `${form.calle}, ${form.comuna}, ${form.region}`,
+                direccion: datosDireccion,
                 indicaciones: form.indicaciones,
                 items
             };
 
             const creada = await crearBoleta(boletaDto);
 
-            const resumen = carrito.map(i => `${i.cantidad}x ${i.nombre}`).join(', ');
             const nuevoPedido = {
                 id: creada.numeroBoleta || creada.id,
                 fecha: creada.fecha || new Date().toLocaleDateString("es-CL"),
                 cliente: creada.clienteNombre || `${form.nombre} ${form.apellidos}`,
                 correo: creada.clienteEmail || form.correo,
-                direccion: creada.direccionEnvio || `${form.calle}, ${form.comuna}, ${form.region}`,
+                direccion: creada.direccionEnvio || datosDireccion,
                 resumenItems: resumen,
                 total: creada.total || Number(totalPagar || 0),
                 items: carrito,
-                estado: exitoso ? "Aprobado" : "Rechazado"
+                estado: "Aprobado"
             };
 
-            if (exitoso) {
-                vaciarCarrito();
-                navigate('/pago-correcto', { state: nuevoPedido });
-            } else {
-                navigate('/pago-error', { state: nuevoPedido });
-            }
+            vaciarCarrito();
+            navigate('/pago-correcto', { state: nuevoPedido });
         } catch (err) {
             setErrorStock(err.message || 'No se pudo procesar la compra. Intentalo nuevamente.');
             console.error(err);
@@ -216,13 +245,14 @@ const Checkout = () => {
                         <div className="client-info-card">
                             <h3 className="cart-section-title">Información del cliente</h3>
                             <div className="form-grid-2">
-                                <Campo label="Nombre" name="nombre" value={form.nombre} onChange={handleChange} />
-                                <Campo label="Apellidos" name="apellidos" value={form.apellidos} onChange={handleChange} />
+                                <Campo label="Nombre" name="nombre" value={form.nombre} error={erroresCampo.nombre} onChange={handleChange} autoComplete="given-name" />
+                                <Campo label="Apellidos" name="apellidos" value={form.apellidos} error={erroresCampo.apellidos} onChange={handleChange} autoComplete="family-name" />
                                 <div className="form-field-full">
-                                    <Campo label="Correo" type="email" name="correo" value={form.correo} onChange={handleChange} />
+                                    <Campo label="Correo" type="email" name="correo" value={form.correo} error={erroresCampo.correo} onChange={handleChange} autoComplete="email" />
                                 </div>
-                                <Campo label="Calle y Número" name="calle" value={form.calle} onChange={handleChange} placeholder="Ej: Av. Principal 123" />
-                                <Campo label="Comuna" name="comuna" value={form.comuna} onChange={handleChange} placeholder="Ej: Maipú" />
+                                <Campo label="Calle y Número" name="calle" value={form.calle} error={erroresCampo.calle} onChange={handleChange} placeholder="Ej: Av. Principal 123" autoComplete="street-address" />
+                                <Campo label="Región" name="region" value={form.region} error={erroresCampo.region} onChange={handleChange} placeholder="Ej: Región Metropolitana" />
+                                <Campo label="Comuna" name="comuna" value={form.comuna} error={erroresCampo.comuna} onChange={handleChange} placeholder="Ej: Maipú" />
                             </div>
                         </div>
                     </div>

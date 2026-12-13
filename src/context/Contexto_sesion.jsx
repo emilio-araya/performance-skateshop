@@ -1,12 +1,38 @@
-import { createContext, useContext, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 import { crearCuenta, validarCredenciales } from '../services/auth';
-import { getToken, setToken, removeToken, getUsuario, setUsuario as persistirUsuario, removeUsuario } from '../services/api';
+import { getToken, setToken, removeToken, getUsuario, setUsuario as persistirUsuario, removeUsuario, getMe, refreshToken } from '../services/api';
 
 const SesionContext = createContext(null);
 
 export const ProveedorSesion = ({ children }) => {
     const [usuario, setUsuario] = useState(getUsuario);
     const [token, setEstadoToken] = useState(getToken);
+
+    useEffect(() => {
+        const tokenGuardado = getToken();
+        if (!tokenGuardado) return;
+
+        let cancelado = false;
+        getMe()
+            .then((usuarioFresco) => {
+                if (!cancelado && usuarioFresco) {
+                    persistirUsuario(usuarioFresco);
+                    setUsuario(usuarioFresco);
+                }
+            })
+            .catch((err) => {
+                if (!cancelado && (err?.status === 401 || err?.status === 403)) {
+                    removeToken();
+                    removeUsuario();
+                    setUsuario(null);
+                    setEstadoToken(null);
+                }
+            });
+
+        return () => {
+            cancelado = true;
+        };
+    }, []);
 
     const abrirSiOk = (resultado) => {
         if (resultado.ok) {
@@ -37,8 +63,26 @@ export const ProveedorSesion = ({ children }) => {
         setEstadoToken(null);
     };
 
+    const renovarSesion = async () => {
+        try {
+            const data = await refreshToken();
+            if (data?.token) {
+                setToken(data.token);
+                setEstadoToken(data.token);
+            }
+            if (data?.usuario) {
+                persistirUsuario(data.usuario);
+                setUsuario(data.usuario);
+            }
+            return { ok: true };
+        } catch {
+            cerrarSesion();
+            return { ok: false };
+        }
+    };
+
     return (
-        <SesionContext.Provider value={{ usuario, token, iniciarSesion, registrarse, cerrarSesion }}>
+        <SesionContext.Provider value={{ usuario, token, iniciarSesion, registrarse, cerrarSesion, renovarSesion }}>
             {children}
         </SesionContext.Provider>
     );

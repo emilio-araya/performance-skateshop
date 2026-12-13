@@ -10,7 +10,7 @@ const TarjetaProducto = ({ producto }) => {
         : (producto.categoria?.nombre || '');
 
     return (
-        <div className="product-card">
+        <article className="product-card">
             {producto.oferta && <span className="product-badge">Oferta</span>}
             <ImagenProducto src={producto.imagen} alt={producto.nombre} className="product-img" />
             <div className="product-info">
@@ -33,7 +33,7 @@ const TarjetaProducto = ({ producto }) => {
                     <i className="fas fa-cart-plus"></i> Agregar al carrito
                 </button>
             </div>
-        </div>
+        </article>
     );
 };
 

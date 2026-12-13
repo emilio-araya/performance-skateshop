@@ -4,15 +4,31 @@ import SidebarAdmin from '../../components/SidebarAdmin';
 import Campo from '../../components/Campo';
 import ImagenProducto from '../../components/ImagenProducto';
 import { getProductos, crearProducto, actualizarProducto, eliminarProducto, getCategorias } from '../../services/api';
+import { useSesion } from '../../context/Contexto_sesion';
 import '../../assets/styles/admin.css';
 
+const FORM_INICIAL = {
+    codigo: '',
+    nombre: '',
+    descripcion: '',
+    categoria: '',
+    precio: 0,
+    stock: 10,
+    stockCritico: 5,
+    imagen: ''
+};
+
 const Productos = () => {
+    const { usuario } = useSesion();
+    const rol = usuario?.rol?.toUpperCase?.() || usuario?.rol;
+    const esAdmin = rol === 'ADMINISTRADOR' || rol === 'ADMIN' || rol === 'Administrador';
+
     const [productos, setProductos] = useState([]);
     const [categorias, setCategorias] = useState([]);
     const [cargando, setCargando] = useState(true);
     const [error, setError] = useState(null);
     const [modalActivo, setModalActivo] = useState(false);
-    const [form, setForm] = useState({ id: '', nombre: '', categoria: '', precio: 0, stock: 10, imagen: '' });
+    const [form, setForm] = useState(FORM_INICIAL);
     const [idEditando, setIdEditando] = useState(null);
 
     useEffect(() => {
@@ -37,18 +53,23 @@ const Productos = () => {
     };
 
     const abrirModalNuevo = () => {
-        setForm({ id: '', nombre: '', categoria: categorias.length > 0 ? String(categorias[0].id) : '', precio: 0, stock: 10, imagen: '' });
+        setForm({
+            ...FORM_INICIAL,
+            categoria: categorias.length > 0 ? String(categorias[0].id) : ''
+        });
         setIdEditando(null);
         setModalActivo(true);
     };
 
     const abrirModalEditar = (prod) => {
         setForm({
-            id: String(prod.id || ''),
+            codigo: prod.codigo || '',
             nombre: prod.nombre || '',
+            descripcion: prod.descripcion || '',
             categoria: prod.categoria ? String(prod.categoria.id || prod.categoria) : '',
             precio: Number(prod.precio || 0),
             stock: Number(prod.stock || 0),
+            stockCritico: Number(prod.stockCritico ?? 5),
             imagen: prod.imagen || ''
         });
         setIdEditando(prod.id);
@@ -58,10 +79,13 @@ const Productos = () => {
     const handleSubmit = async (e) => {
         e.preventDefault();
         const payload = {
+            codigo: form.codigo?.trim() || undefined,
             nombre: form.nombre,
+            descripcion: form.descripcion,
             categoria: { id: Number(form.categoria) },
             precio: Number(form.precio),
             stock: Number(form.stock),
+            stockCritico: Number(form.stockCritico),
             imagen: form.imagen
         };
         try {
@@ -125,9 +149,11 @@ const Productos = () => {
                 <div className="admin-container">
                     <div className="section-header-actions">
                         <h2>Inventario General ({productos.length})</h2>
-                        <button className="btn-main" onClick={abrirModalNuevo}>
-                            <i className="fa-solid fa-plus"></i> Agregar Producto
-                        </button>
+                        {esAdmin && (
+                            <button className="btn-main" onClick={abrirModalNuevo}>
+                                <i className="fa-solid fa-plus"></i> Agregar Producto
+                            </button>
+                        )}
                     </div>
 
                     <div className="table-responsive">
@@ -139,7 +165,7 @@ const Productos = () => {
                                     <th>Categoría</th>
                                     <th>Precio</th>
                                     <th>Stock</th>
-                                    <th>Acciones</th>
+                                    {esAdmin && <th>Acciones</th>}
                                 </tr>
                             </thead>
                             <tbody>
@@ -154,14 +180,16 @@ const Productos = () => {
                                         <td><span className="badge-admin">{p.categoria ? (typeof p.categoria === 'string' ? p.categoria : p.categoria.nombre) : '-'}</span></td>
                                         <td>${Number(p.precio).toLocaleString("es-CL")}</td>
                                         <td>{p.stock} un.</td>
-                                        <td>
-                                            <button className="btn-action btn-edit" onClick={() => abrirModalEditar(p)}>
-                                                <i className="fa-solid fa-pen-to-square"></i>
-                                            </button>
-                                            <button className="btn-action btn-delete" onClick={() => handleEliminar(p.id)}>
-                                                <i className="fa-solid fa-trash"></i>
-                                            </button>
-                                        </td>
+                                        {esAdmin && (
+                                            <td>
+                                                <button className="btn-action btn-edit" onClick={() => abrirModalEditar(p)}>
+                                                    <i className="fa-solid fa-pen-to-square"></i>
+                                                </button>
+                                                <button className="btn-action btn-delete" onClick={() => handleEliminar(p.id)}>
+                                                    <i className="fa-solid fa-trash"></i>
+                                                </button>
+                                            </td>
+                                        )}
                                     </tr>
                                 ))}
                             </tbody>
@@ -182,11 +210,11 @@ const Productos = () => {
                             <form onSubmit={handleSubmit} className="admin-form-container">
                                 <div className="form-grid-2col">
                                     <Campo 
-                                        label="ID Único" 
-                                        name="id" 
-                                        value={form.id} 
-                                        onChange={e => setForm({ ...form, id: e.target.value })} 
-                                        disabled={!!idEditando} 
+                                        label="Código (slug)" 
+                                        name="codigo" 
+                                        value={form.codigo} 
+                                        onChange={e => setForm({ ...form, codigo: e.target.value })} 
+                                        placeholder="ej: tabla-maple-825"
                                         required 
                                     />
                                     <Campo 
@@ -225,6 +253,21 @@ const Productos = () => {
                                         name="stock" 
                                         value={form.stock} 
                                         onChange={e => setForm({ ...form, stock: e.target.value })} 
+                                        required 
+                                    />
+                                    <Campo 
+                                        label="Stock Crítico" 
+                                        type="number" 
+                                        name="stockCritico" 
+                                        value={form.stockCritico} 
+                                        onChange={e => setForm({ ...form, stockCritico: e.target.value })} 
+                                        required 
+                                    />
+                                    <Campo 
+                                        label="Descripción" 
+                                        name="descripcion" 
+                                        value={form.descripcion} 
+                                        onChange={e => setForm({ ...form, descripcion: e.target.value })} 
                                         required 
                                     />
                                     <Campo 

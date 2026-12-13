@@ -46,22 +46,24 @@ const SidebarAdmin = () => {
                                 <i className="fa-solid fa-box-open"></i> Productos
                             </NavLink>
                         </li>
-                        <li>
-                            <NavLink to="/admin/productos/criticos" className={({ isActive }) => isActive ? "nav-btn active" : "nav-btn"} onClick={cerrarMenu}>
-                                <i className="fa-solid fa-triangle-exclamation"></i> Stock Crítico
-                            </NavLink>
-                        </li>
-                        <li>
-                            <NavLink to="/admin/categorias" className={({ isActive }) => isActive ? "nav-btn active" : "nav-btn"} onClick={cerrarMenu}>
-                                <i className="fa-solid fa-tags"></i> Categorías
-                            </NavLink>
-                        </li>
                         {esAdmin && (
-                            <li>
-                                <NavLink to="/admin/usuarios" className={({ isActive }) => isActive ? "nav-btn active" : "nav-btn"} onClick={cerrarMenu}>
-                                    <i className="fa-solid fa-users"></i> Usuarios
-                                </NavLink>
-                            </li>
+                            <>
+                                <li>
+                                    <NavLink to="/admin/productos/criticos" className={({ isActive }) => isActive ? "nav-btn active" : "nav-btn"} onClick={cerrarMenu}>
+                                        <i className="fa-solid fa-triangle-exclamation"></i> Stock Crítico
+                                    </NavLink>
+                                </li>
+                                <li>
+                                    <NavLink to="/admin/categorias" className={({ isActive }) => isActive ? "nav-btn active" : "nav-btn"} onClick={cerrarMenu}>
+                                        <i className="fa-solid fa-tags"></i> Categorías
+                                    </NavLink>
+                                </li>
+                                <li>
+                                    <NavLink to="/admin/usuarios" className={({ isActive }) => isActive ? "nav-btn active" : "nav-btn"} onClick={cerrarMenu}>
+                                        <i className="fa-solid fa-users"></i> Usuarios
+                                    </NavLink>
+                                </li>
+                            </>
                         )}
                         <li>
                             <NavLink to="/admin/pedidos" className={({ isActive }) => isActive ? "nav-btn active" : "nav-btn"} onClick={cerrarMenu}>

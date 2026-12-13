@@ -74,6 +74,10 @@ export async function apiFetch(endpoint, options = {}) {
     });
 
     if (!res.ok) {
+        if (res.status === 401 && !endpoint.includes('/auth/login') && !endpoint.includes('/auth/register')) {
+            removeToken();
+            removeUsuario();
+        }
         let errorData = null;
         try {
             errorData = await res.json();
@@ -109,7 +113,17 @@ export const login = async (email, password) => {
 export const register = async ({ run, nombre, apellidos, email, password }) => {
     return apiFetch('/auth/register', {
         method: 'POST',
-        body: JSON.stringify({ nombre, apellidos, email, password })
+        body: JSON.stringify({ run, nombre, apellidos, email, password })
+    });
+};
+
+export const getMe = async () => {
+    return apiFetch('/auth/me');
+};
+
+export const refreshToken = async () => {
+    return apiFetch('/auth/refresh', {
+        method: 'POST'
     });
 };
 

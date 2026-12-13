@@ -55,15 +55,17 @@ function App() {
               <Route path="/pago-error" element={<PagoError />} />
             </Route>
 
-            {/* Panel de administración: solo rol Administrador */}
+            {/* Panel de administración: Admin (completo) y Vendedor (solo lectura de productos y pedidos) */}
             <Route path="/admin" element={<RutaAdmin />}>
               <Route index element={<Dashboard />} />
               <Route path="productos" element={<ProductosAdmin />} />
-              <Route path="productos/criticos" element={<ProductosCriticos />} />
               <Route path="producto/:id" element={<DetalleProductosAdmin />} />
-              <Route path="categorias" element={<GestionCategorias />} />
-              <Route path="usuarios" element={<GestionUsuarios />} />
               <Route path="pedidos" element={<RegistroCompras />} />
+              <Route element={<RutaAdmin soloAdmin />}>
+                <Route path="productos/criticos" element={<ProductosCriticos />} />
+                <Route path="categorias" element={<GestionCategorias />} />
+                <Route path="usuarios" element={<GestionUsuarios />} />
+              </Route>
             </Route>
 
             {/* 404: siempre al final */}

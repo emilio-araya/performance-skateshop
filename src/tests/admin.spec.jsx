@@ -10,7 +10,15 @@ const renderCriticos = () => render(
 );
 
 describe('Admin - Productos críticos', () => {
-    beforeEach(() => localStorage.clear());
+    beforeEach(() => {
+        localStorage.clear();
+        localStorage.setItem('usuario_logueado', JSON.stringify({
+            id: 1,
+            nombre: 'Admin',
+            email: 'admin@performance.cl',
+            rol: 'ADMINISTRADOR'
+        }));
+    });
 
     it('lists only products with stock <= 5', async () => {
         renderCriticos();
@@ -37,5 +45,21 @@ describe('Admin - Productos críticos', () => {
 
         expect(screen.getByRole('link', { name: /Stock Crítico/ }).className).toContain('active');
         expect(screen.getByRole('link', { name: /^\s*Productos$/ }).className).not.toContain('active');
+    });
+
+    it('hides admin-only links in sidebar when role is VENDEDOR', () => {
+        localStorage.setItem('usuario_logueado', JSON.stringify({
+            id: 2,
+            nombre: 'Vendedor',
+            email: 'vendedor@performance.cl',
+            rol: 'VENDEDOR'
+        }));
+        renderCriticos();
+
+        expect(screen.queryByRole('link', { name: /Stock Crítico/ })).toBeNull();
+        expect(screen.queryByRole('link', { name: /Categorías/ })).toBeNull();
+        expect(screen.queryByRole('link', { name: /Usuarios/ })).toBeNull();
+        expect(screen.getByRole('link', { name: /^\s*Productos$/ })).toBeTruthy();
+        expect(screen.getByRole('link', { name: /Pedidos/ })).toBeTruthy();
     });
 });

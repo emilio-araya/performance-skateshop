@@ -19,13 +19,17 @@ const CAMPOS_REGISTRO = [
     { name: 'password', label: 'Contraseña', type: 'password', placeholder: 'Mínimo 6 caracteres', minLength: 6, autoComplete: 'new-password' }
 ];
 
-const Formulario = ({ campos, valores, onChange, onSubmit, gap, textoBoton }) => (
-    <form onSubmit={onSubmit} style={{ display: 'flex', flexDirection: 'column', gap }}>
+const EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+const RUN_REGEX = /^\d{7,8}[0-9kK]$/;
+
+const Formulario = ({ campos, valores, errores = {}, onChange, onSubmit, gap, textoBoton }) => (
+    <form onSubmit={onSubmit} noValidate style={{ display: 'flex', flexDirection: 'column', gap }}>
         {campos.map((campo) => (
             <Campo
                 key={campo.name}
                 {...campo}
                 value={valores[campo.name] || ''}
+                error={errores[campo.name]}
                 onChange={onChange}
             />
         ))}
@@ -38,12 +42,14 @@ const Login = () => {
     const { iniciarSesion, registrarse } = useSesion();
     const [modo, setModo] = useState('login');
     const [error, setError] = useState('');
+    const [erroresCampo, setErroresCampo] = useState({});
     const [loginForm, setLoginForm] = useState(LOGIN_INICIAL);
     const [regForm, setRegForm] = useState(REGISTRO_INICIAL);
 
     const cambiarModo = (nuevoModo) => {
         setModo(nuevoModo);
         setError('');
+        setErroresCampo({});
     };
 
     const irSegunRol = (usr) => {
@@ -58,6 +64,18 @@ const Login = () => {
     const handleLogin = async (e) => {
         e.preventDefault();
         setError('');
+        const nuevosErrores = {};
+        if (!EMAIL_REGEX.test((loginForm.email || '').trim())) {
+            nuevosErrores.email = 'Ingresa un correo con formato y dominio válido (ej: nombre@dominio.cl).';
+        }
+        if (!loginForm.password) {
+            nuevosErrores.password = 'Ingresa tu contraseña.';
+        }
+        if (Object.keys(nuevosErrores).length > 0) {
+            setErroresCampo(nuevosErrores);
+            return;
+        }
+        setErroresCampo({});
         const res = await iniciarSesion(loginForm.email, loginForm.password);
         if (res.ok) {
             irSegunRol(res.usuario);
@@ -69,7 +87,29 @@ const Login = () => {
     const handleRegistro = async (e) => {
         e.preventDefault();
         setError('');
-        const res = await registrarse(regForm);
+        const nuevosErrores = {};
+        const runLimpio = (regForm.run || '').replace(/[.\-\s]/g, '').trim();
+        if (!RUN_REGEX.test(runLimpio)) {
+            nuevosErrores.run = 'Ingresa un RUN válido sin puntos ni guión (8 a 9 caracteres, ej: 12345678K).';
+        }
+        if (!(regForm.nombre || '').trim()) {
+            nuevosErrores.nombre = 'El nombre es obligatorio.';
+        }
+        if (!(regForm.apellidos || '').trim()) {
+            nuevosErrores.apellidos = 'Los apellidos son obligatorios.';
+        }
+        if (!EMAIL_REGEX.test((regForm.email || '').trim())) {
+            nuevosErrores.email = 'Ingresa un correo con formato y dominio válido (ej: nombre@dominio.cl).';
+        }
+        if (!regForm.password || regForm.password.length < 6) {
+            nuevosErrores.password = 'La contraseña debe tener al menos 6 caracteres.';
+        }
+        if (Object.keys(nuevosErrores).length > 0) {
+            setErroresCampo(nuevosErrores);
+            return;
+        }
+        setErroresCampo({});
+        const res = await registrarse({ ...regForm, run: runLimpio });
         if (!res.ok) {
             setError(res.error);
             return;
@@ -104,6 +144,7 @@ const Login = () => {
                         <Formulario
                             campos={CAMPOS_LOGIN}
                             valores={loginForm}
+                            errores={erroresCampo}
                             onChange={(e) => setLoginForm({ ...loginForm, [e.target.name]: e.target.value })}
                             onSubmit={handleLogin}
                             gap="20px"
@@ -113,6 +154,7 @@ const Login = () => {
                         <Formulario
                             campos={CAMPOS_REGISTRO}
                             valores={regForm}
+                            errores={erroresCampo}
                             onChange={(e) => setRegForm({ ...regForm, [e.target.name]: e.target.value })}
                             onSubmit={handleRegistro}
                             gap="15px"

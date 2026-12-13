@@ -170,4 +170,23 @@ describe('Shared session (ProveedorSesion)', () => {
         expect(sesion.rol.toUpperCase()).toBe('CLIENTE');
         expect(sesion.password).toBeUndefined();
     });
+
+    it('vendedor que entra por URL directa a /admin/usuarios es redirigido a /admin', () => {
+        localStorage.setItem('usuario_logueado', JSON.stringify({ nombre: 'Vendedor', apellidos: 'Performance', email: 'vendedor@performance.cl', rol: 'VENDEDOR' }));
+        renderEn('/admin/usuarios');
+
+        expect(window.location.pathname).toBe('/admin');
+        expect(screen.getByText('Dashboard Principal')).toBeTruthy();
+    });
+
+    it('muestra mensajes inline al intentar registrar RUN y correo inválidos', () => {
+        renderEn('/login');
+        fireEvent.click(screen.getByRole('button', { name: 'Crear Cuenta' }));
+        fireEvent.change(screen.getByLabelText('RUN (Sin puntos ni guión)'), { target: { value: '123' } });
+        fireEvent.change(screen.getByLabelText('Correo Electrónico'), { target: { value: 'correo-invalido' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Registrarme' }));
+
+        expect(screen.getByText(/RUN válido/i)).toBeTruthy();
+        expect(screen.getByText(/dominio válido/i)).toBeTruthy();
+    });
 });
