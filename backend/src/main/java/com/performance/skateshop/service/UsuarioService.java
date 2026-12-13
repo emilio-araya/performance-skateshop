@@ -44,7 +44,7 @@ public class UsuarioService {
 
     public Usuario guardar(Usuario usuario) {
         if (usuario.getId() == null && usuarioRepository.existsByEmailIgnoreCase(usuario.getEmail())) {
-            throw new RuntimeException("El correo electrónico ya está registrado: " + usuario.getEmail());
+            throw new IllegalArgumentException("El correo electrónico ya está registrado: " + usuario.getEmail());
         }
         // La password llega en texto plano desde el cliente y se persiste hasheada.
         // Nunca se serializa de vuelta (Usuario la marca WRITE_ONLY), así que no
@@ -58,12 +58,24 @@ public class UsuarioService {
     public Usuario actualizar(Long id, Usuario datos) {
         return usuarioRepository.findById(id)
                 .map(existente -> {
-                    existente.setNombre(datos.getNombre());
-                    existente.setApellidos(datos.getApellidos());
-                    existente.setRun(datos.getRun());
-                    existente.setRegion(datos.getRegion());
-                    existente.setComuna(datos.getComuna());
-                    existente.setDireccion(datos.getDireccion());
+                    if (datos.getNombre() != null && !datos.getNombre().isBlank()) {
+                        existente.setNombre(datos.getNombre());
+                    }
+                    if (datos.getApellidos() != null) {
+                        existente.setApellidos(datos.getApellidos());
+                    }
+                    if (datos.getRun() != null) {
+                        existente.setRun(datos.getRun());
+                    }
+                    if (datos.getRegion() != null) {
+                        existente.setRegion(datos.getRegion());
+                    }
+                    if (datos.getComuna() != null) {
+                        existente.setComuna(datos.getComuna());
+                    }
+                    if (datos.getDireccion() != null) {
+                        existente.setDireccion(datos.getDireccion());
+                    }
                     if (datos.getRol() != null) {
                         existente.setRol(datos.getRol());
                     }
@@ -72,12 +84,12 @@ public class UsuarioService {
                     }
                     return usuarioRepository.save(existente);
                 })
-                .orElseThrow(() -> new RuntimeException("Usuario no encontrado con ID: " + id));
+                .orElseThrow(() -> new RecursoNoEncontradoException("Usuario no encontrado con ID: " + id));
     }
 
     public void eliminar(Long id) {
         if (!usuarioRepository.existsById(id)) {
-            throw new RuntimeException("Usuario no encontrado con ID: " + id);
+            throw new RecursoNoEncontradoException("Usuario no encontrado con ID: " + id);
         }
         usuarioRepository.deleteById(id);
     }

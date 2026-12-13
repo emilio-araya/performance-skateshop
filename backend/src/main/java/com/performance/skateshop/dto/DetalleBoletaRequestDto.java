@@ -1,8 +1,12 @@
 package com.performance.skateshop.dto;
 
+import jakarta.validation.constraints.Positive;
+
 public class DetalleBoletaRequestDto {
     private Long productoId;
     private String productoCodigo;
+
+    @Positive(message = "La cantidad debe ser mayor a cero")
     private Integer cantidad;
 
     public DetalleBoletaRequestDto() {}

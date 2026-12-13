@@ -33,6 +33,10 @@ public class Producto {
     @Column(nullable = false)
     private Integer stock = 0;
 
+    @Min(value = 0, message = "El stock crítico no puede ser negativo")
+    @Column(name = "stock_critico", nullable = false)
+    private Integer stockCritico = 5;
+
     @Column(length = 255)
     private String imagen;
 
@@ -74,6 +78,9 @@ public class Producto {
 
     public Integer getStock() { return stock; }
     public void setStock(Integer stock) { this.stock = stock; }
+
+    public Integer getStockCritico() { return stockCritico; }
+    public void setStockCritico(Integer stockCritico) { this.stockCritico = stockCritico; }
 
     public String getImagen() { return imagen; }
     public void setImagen(String imagen) { this.imagen = imagen; }

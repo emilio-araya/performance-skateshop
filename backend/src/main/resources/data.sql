@@ -12,11 +12,11 @@ INSERT INTO categorias (nombre, descripcion) VALUES
 ('Poleras y Polerones', 'Ropa urbana y streetwear para skaters');
 
 -- 2. Productos (categoria_id referencia las filas anteriores)
-INSERT INTO productos (codigo, nombre, descripcion, precio, stock, imagen, oferta, categoria_id) VALUES
-('tabla-maple-pro-825', 'Tabla Maple Pro 8.25', 'Tabla profesional de 7 capas de maple canadiense', 45000, 3, '/img/productos/tabla-maple-pro-825.jpg', false, 1),
-('tabla-performance-81', 'Tabla Performance 8.1', 'Edición limitada team Performance con lija gratis', 34990, 3, '/img/productos/tabla-performance-81.jpg', false, 1),
-('lija-premium-black', 'Lija Premium Black', 'Agarre extra y microperforada anti-burbujas', 8900, 11, '/img/productos/lija-premium-black.jpg', true, 2),
-('polera-oversize-street', 'Polera Oversize "Street"', 'Algodón 100% pesado con estampado en serigrafía', 22000, 2, '/img/productos/polera-oversize-street.jpg', false, 3);
+INSERT INTO productos (codigo, nombre, descripcion, precio, stock, stock_critico, imagen, oferta, categoria_id) VALUES
+('tabla-maple-pro-825', 'Tabla Maple Pro 8.25', 'Tabla profesional de 7 capas de maple canadiense', 45000, 3, 5, '/img/productos/tabla-maple-pro-825.jpg', false, 1),
+('tabla-performance-81', 'Tabla Performance 8.1', 'Edición limitada team Performance con lija gratis', 34990, 3, 5, '/img/productos/tabla-performance-81.jpg', false, 1),
+('lija-premium-black', 'Lija Premium Black', 'Agarre extra y microperforada anti-burbujas', 8900, 11, 5, '/img/productos/lija-premium-black.jpg', true, 2),
+('polera-oversize-street', 'Polera Oversize "Street"', 'Algodón 100% pesado con estampado en serigrafía', 22000, 2, 5, '/img/productos/polera-oversize-street.jpg', false, 3);
 
 -- 3. Usuarios con los roles solicitados
 -- Las passwords están hasheadas con BCrypt (coste 10). Credenciales de demo:

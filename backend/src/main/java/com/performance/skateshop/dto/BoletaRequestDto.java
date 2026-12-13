@@ -1,12 +1,27 @@
 package com.performance.skateshop.dto;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
+
 import java.util.List;
 
 public class BoletaRequestDto {
     private Long usuarioId;
+
+    @NotBlank(message = "El nombre del cliente es obligatorio")
     private String nombre;
+
+    @NotBlank(message = "El correo del cliente es obligatorio")
+    @Email(message = "El correo del cliente debe ser válido")
     private String correo;
+
+    @NotBlank(message = "La dirección de envío es obligatoria")
     private String direccion;
+
+    @NotEmpty(message = "La boleta debe incluir al menos un producto")
+    @Valid
     private List<DetalleBoletaRequestDto> items;
 
     public BoletaRequestDto() {}

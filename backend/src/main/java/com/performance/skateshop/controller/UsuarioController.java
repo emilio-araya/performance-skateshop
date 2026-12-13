@@ -46,32 +46,20 @@ public class UsuarioController {
 
     @PostMapping
     @Operation(summary = "Crear nuevo usuario / cliente")
-    public ResponseEntity<?> crear(@Valid @RequestBody Usuario usuario) {
-        try {
-            return ResponseEntity.status(HttpStatus.CREATED).body(usuarioService.guardar(usuario));
-        } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
-        }
+    public ResponseEntity<Usuario> crear(@Valid @RequestBody Usuario usuario) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(usuarioService.guardar(usuario));
     }
 
     @PutMapping("/{id}")
     @Operation(summary = "Actualizar datos de usuario")
-    public ResponseEntity<?> actualizar(@PathVariable Long id, @RequestBody Usuario usuario) {
-        try {
-            return ResponseEntity.ok(usuarioService.actualizar(id, usuario));
-        } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
-        }
+    public ResponseEntity<Usuario> actualizar(@PathVariable Long id, @RequestBody Usuario usuario) {
+        return ResponseEntity.ok(usuarioService.actualizar(id, usuario));
     }
 
     @DeleteMapping("/{id}")
     @Operation(summary = "Eliminar usuario")
     public ResponseEntity<Void> eliminar(@PathVariable Long id) {
-        try {
-            usuarioService.eliminar(id);
-            return ResponseEntity.noContent().build();
-        } catch (RuntimeException e) {
-            return ResponseEntity.notFound().build();
-        }
+        usuarioService.eliminar(id);
+        return ResponseEntity.noContent().build();
     }
 }

@@ -6,15 +6,20 @@ import com.performance.skateshop.dto.RegistroRequestDto;
 import com.performance.skateshop.model.Rol;
 import com.performance.skateshop.model.Usuario;
 import com.performance.skateshop.security.JwtService;
+import com.performance.skateshop.security.UsuarioPrincipal;
 import com.performance.skateshop.service.UsuarioService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -78,5 +83,28 @@ public class AuthController {
         Usuario creado = usuarioService.guardar(usuario);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(new LoginResponseDto(jwtService.generarToken(creado), creado));
+    }
+
+    @GetMapping("/me")
+    @Operation(summary = "Obtener perfil del usuario autenticado a partir del token JWT")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Sesión válida"),
+            @ApiResponse(responseCode = "401", description = "Token ausente, inválido o expirado")
+    })
+    public ResponseEntity<Usuario> me(Authentication authentication) {
+        UsuarioPrincipal principal = (UsuarioPrincipal) authentication.getPrincipal();
+        return ResponseEntity.ok(principal.getUsuario());
+    }
+
+    @PostMapping("/refresh")
+    @Operation(summary = "Renovar token JWT del usuario autenticado")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Token renovado"),
+            @ApiResponse(responseCode = "401", description = "Token ausente, inválido o expirado")
+    })
+    public ResponseEntity<LoginResponseDto> refresh(Authentication authentication) {
+        UsuarioPrincipal principal = (UsuarioPrincipal) authentication.getPrincipal();
+        Usuario usuario = principal.getUsuario();
+        return ResponseEntity.ok(new LoginResponseDto(jwtService.generarToken(usuario), usuario));
     }
 }

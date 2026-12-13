@@ -50,9 +50,12 @@ public class SecurityConfig {
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         // Preflight y endpoints públicos
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-                        .requestMatchers("/api/v1/auth/**").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/register").permitAll()
+                        .requestMatchers("/api/v1/auth/me", "/api/v1/auth/refresh").authenticated()
                         .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/api-docs/**", "/v3/api-docs/**").permitAll()
-                        .requestMatchers("/h2-console/**").permitAll()
+
+                        // Stock crítico: solo administración y vendedor (debe ir antes que /productos/**)
+                        .requestMatchers(HttpMethod.GET, "/api/v1/productos/criticos").hasAnyRole("ADMINISTRADOR", "VENDEDOR")
 
                         // Catálogo: lectura pública
                         .requestMatchers(HttpMethod.GET, "/api/v1/productos/**", "/api/v1/categorias/**").permitAll()

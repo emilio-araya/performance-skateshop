@@ -6,9 +6,10 @@ import com.performance.skateshop.model.Rol;
 import com.performance.skateshop.security.UsuarioPrincipal;
 import com.performance.skateshop.service.BoletaService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -20,8 +21,6 @@ import java.util.List;
 @RequestMapping("/api/v1/boletas")
 @Tag(name = "Boletas y Ventas", description = "Endpoints para el registro de compras, emisión de boletas y control de pedidos")
 public class BoletaController {
-
-    private static final Logger log = LoggerFactory.getLogger(BoletaController.class);
 
     private final BoletaService boletaService;
 
@@ -65,23 +64,22 @@ public class BoletaController {
     }
 
     @PostMapping
-    @Operation(summary = "Registrar nueva compra (crea boleta, detalles y descuenta stock)")
-    public ResponseEntity<?> registrarCompra(@RequestBody BoletaRequestDto request, Authentication authentication) {
+    @Operation(summary = "Registrar nueva compra (crea boleta, detalles y descuenta stock)",
+               description = "Calcula precios desde BD y descuenta stock con bloqueo pesimista. Un CLIENTE solo puede comprar a su propio nombre.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "201", description = "Boleta creada y stock descontado"),
+            @ApiResponse(responseCode = "400", description = "Datos inválidos o stock insuficiente"),
+            @ApiResponse(responseCode = "401", description = "No autenticado"),
+            @ApiResponse(responseCode = "403", description = "Rol sin permiso para comprar")
+    })
+    public ResponseEntity<Boleta> registrarCompra(@Valid @RequestBody BoletaRequestDto request,
+                                                  Authentication authentication) {
         // Un cliente solo puede comprar a su propio nombre; el id del cuerpo se ignora.
         if (authentication != null && authentication.getPrincipal() instanceof UsuarioPrincipal principal
                 && principal.getUsuario().getRol() == Rol.CLIENTE) {
             request.setUsuarioId(principal.getUsuario().getId());
         }
-        try {
-            Boleta creada = boletaService.crearBoleta(request);
-            return ResponseEntity.status(HttpStatus.CREATED).body(creada);
-        } catch (IllegalArgumentException | IllegalStateException e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
-        } catch (Exception e) {
-            // No se filtra el detalle interno de persistencia al cliente.
-            log.error("Error al procesar la compra", e);
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body("No se pudo procesar la compra. Intentalo nuevamente.");
-        }
+        Boleta creada = boletaService.crearBoleta(request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(creada);
     }
 }

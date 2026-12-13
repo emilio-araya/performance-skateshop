@@ -379,4 +379,77 @@ class SecurityIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.stock").value(8));
     }
+
+    @Test
+    void criticosRequiereAutenticacionYRolAdminOVendedor() throws Exception {
+        mockMvc.perform(get("/api/v1/productos/criticos"))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(get("/api/v1/productos/criticos")
+                        .header("Authorization", bearer(tokenDe(CLIENTE, CLIENTE_PASS))))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/api/v1/productos/criticos")
+                        .header("Authorization", bearer(tokenDe(VENDEDOR, VENDEDOR_PASS))))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void authMeYRefreshFuncionanConTokenValidoYRechazanSinToken() throws Exception {
+        mockMvc.perform(get("/api/v1/auth/me"))
+                .andExpect(status().isUnauthorized());
+
+        String token = tokenDe(CLIENTE, CLIENTE_PASS);
+
+        mockMvc.perform(get("/api/v1/auth/me")
+                        .header("Authorization", bearer(token)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.email").value(CLIENTE))
+                .andExpect(jsonPath("$.password").doesNotExist());
+
+        mockMvc.perform(post("/api/v1/auth/refresh")
+                        .header("Authorization", bearer(token)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.token").isNotEmpty())
+                .andExpect(jsonPath("$.usuario.email").value(CLIENTE));
+    }
+
+    @Test
+    void actualizarProductoConservaCodigoYDescripcionSiNoSeEnvian() throws Exception {
+        String token = tokenDe(ADMIN, ADMIN_PASS);
+        MvcResult creado = mockMvc.perform(post("/api/v1/productos")
+                        .header("Authorization", bearer(token))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"codigo\":\"conservar-campos\",\"nombre\":\"Tabla Test\",\"descripcion\":\"Descripcion original\",\"precio\":30000,\"stock\":10,\"categoria\":{\"id\":1}}"))
+                .andExpect(status().isCreated())
+                .andReturn();
+        long id = objectMapper.readTree(creado.getResponse().getContentAsString()).get("id").asLong();
+
+        mockMvc.perform(put("/api/v1/productos/" + id)
+                        .header("Authorization", bearer(token))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nombre\":\"Tabla Actualizada\",\"precio\":32000,\"stock\":12,\"categoria\":{\"id\":1}}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.codigo").value("conservar-campos"))
+                .andExpect(jsonPath("$.descripcion").value("Descripcion original"))
+                .andExpect(jsonPath("$.precio").value(32000));
+    }
+
+    @Test
+    void eliminarCategoriaConProductosDevuelve409() throws Exception {
+        mockMvc.perform(delete("/api/v1/categorias/1")
+                        .header("Authorization", bearer(tokenDe(ADMIN, ADMIN_PASS))))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error").isNotEmpty());
+    }
+
+    @Test
+    void boletaConDatosInvalidosDevuelve400() throws Exception {
+        mockMvc.perform(post("/api/v1/boletas")
+                        .header("Authorization", bearer(tokenDe(CLIENTE, CLIENTE_PASS)))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nombre\":\"\",\"correo\":\"no-es-correo\",\"direccion\":\"\",\"items\":[]}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").isNotEmpty());
+    }
 }

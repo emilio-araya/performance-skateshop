@@ -45,21 +45,13 @@ public class CategoriaController {
     @PutMapping("/{id}")
     @Operation(summary = "Actualizar categoría existente")
     public ResponseEntity<Categoria> actualizar(@PathVariable Long id, @Valid @RequestBody Categoria categoria) {
-        try {
-            return ResponseEntity.ok(categoriaService.actualizar(id, categoria));
-        } catch (RuntimeException e) {
-            return ResponseEntity.notFound().build();
-        }
+        return ResponseEntity.ok(categoriaService.actualizar(id, categoria));
     }
 
     @DeleteMapping("/{id}")
     @Operation(summary = "Eliminar categoría")
     public ResponseEntity<Void> eliminar(@PathVariable Long id) {
-        try {
-            categoriaService.eliminar(id);
-            return ResponseEntity.noContent().build();
-        } catch (RuntimeException e) {
-            return ResponseEntity.notFound().build();
-        }
+        categoriaService.eliminar(id);
+        return ResponseEntity.noContent().build();
     }
 }
