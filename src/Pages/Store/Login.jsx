@@ -2,9 +2,11 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSesion } from '../../context/Contexto_sesion';
 import Campo from '../../components/Campo';
+import { REGIONES, comunasDe } from '../../data/regiones';
+import { validarRegistro, limpiarRun, DOMINIOS_PERMITIDOS } from '../../utils/validaciones';
 
 const LOGIN_INICIAL = { email: '', password: '' };
-const REGISTRO_INICIAL = { run: '', nombre: '', apellidos: '', email: '', password: '' };
+const REGISTRO_INICIAL = { run: '', nombre: '', apellidos: '', email: '', password: '', region: '', comuna: '' };
 
 const CAMPOS_LOGIN = [
     { name: 'email', label: 'Correo Electrónico', type: 'email', placeholder: 'ejemplo@correo.cl', autoComplete: 'email' },
@@ -12,25 +14,28 @@ const CAMPOS_LOGIN = [
 ];
 
 const CAMPOS_REGISTRO = [
-    { name: 'run', label: 'RUN (Sin puntos ni guión)', placeholder: '123456789' },
+    { name: 'run', label: 'RUN (Sin puntos ni guión)', placeholder: '123456785', maxLength: 12 },
     { name: 'nombre', label: 'Nombre', placeholder: 'Tu nombre', autoComplete: 'given-name' },
     { name: 'apellidos', label: 'Apellidos', placeholder: 'Tus apellidos', autoComplete: 'family-name' },
-    { name: 'email', label: 'Correo Electrónico', type: 'email', placeholder: 'ejemplo@correo.cl', autoComplete: 'email' },
-    { name: 'password', label: 'Contraseña', type: 'password', placeholder: 'Mínimo 6 caracteres', minLength: 6, autoComplete: 'new-password' }
+    { name: 'email', label: 'Correo Electrónico', type: 'email', placeholder: `ejemplo@${DOMINIOS_PERMITIDOS[0]}`, autoComplete: 'email' },
+    { name: 'password', label: 'Contraseña', type: 'password', placeholder: 'Mínimo 6 caracteres', autoComplete: 'new-password' },
+    { name: 'region', label: 'Región', type: 'select', placeholder: 'Selecciona una región' },
+    { name: 'comuna', label: 'Comuna', type: 'select', placeholder: 'Selecciona una comuna' }
 ];
 
-const EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
-const RUN_REGEX = /^\d{7,8}[0-9kK]$/;
+const NOMBRES_REGIONES = REGIONES.map((r) => r.nombre);
 
-const Formulario = ({ campos, valores, errores = {}, onChange, onSubmit, gap, textoBoton }) => (
+const Formulario = ({ campos, valores, onChange, onBlur, onSubmit, gap, textoBoton, errores = {}, opciones = {} }) => (
     <form onSubmit={onSubmit} noValidate style={{ display: 'flex', flexDirection: 'column', gap }}>
         {campos.map((campo) => (
             <Campo
                 key={campo.name}
                 {...campo}
                 value={valores[campo.name] || ''}
-                error={errores[campo.name]}
                 onChange={onChange}
+                onBlur={onBlur}
+                error={errores[campo.name]}
+                opciones={opciones[campo.name]}
             />
         ))}
         <button type="submit" className="btn-main w-100">{textoBoton}</button>
@@ -42,14 +47,14 @@ const Login = () => {
     const { iniciarSesion, registrarse } = useSesion();
     const [modo, setModo] = useState('login');
     const [error, setError] = useState('');
-    const [erroresCampo, setErroresCampo] = useState({});
     const [loginForm, setLoginForm] = useState(LOGIN_INICIAL);
     const [regForm, setRegForm] = useState(REGISTRO_INICIAL);
+    const [regErrores, setRegErrores] = useState({});
 
     const cambiarModo = (nuevoModo) => {
         setModo(nuevoModo);
         setError('');
-        setErroresCampo({});
+        setRegErrores({});
     };
 
     const irSegunRol = (usr) => {
@@ -64,18 +69,6 @@ const Login = () => {
     const handleLogin = async (e) => {
         e.preventDefault();
         setError('');
-        const nuevosErrores = {};
-        if (!EMAIL_REGEX.test((loginForm.email || '').trim())) {
-            nuevosErrores.email = 'Ingresa un correo con formato y dominio válido (ej: nombre@dominio.cl).';
-        }
-        if (!loginForm.password) {
-            nuevosErrores.password = 'Ingresa tu contraseña.';
-        }
-        if (Object.keys(nuevosErrores).length > 0) {
-            setErroresCampo(nuevosErrores);
-            return;
-        }
-        setErroresCampo({});
         const res = await iniciarSesion(loginForm.email, loginForm.password);
         if (res.ok) {
             irSegunRol(res.usuario);
@@ -84,32 +77,33 @@ const Login = () => {
         }
     };
 
+    const cambiarRegistro = (e) => {
+        const { name, value } = e.target;
+        const nuevo = { ...regForm, [name]: value, ...(name === 'region' ? { comuna: '' } : {}) };
+        setRegForm(nuevo);
+        if (regErrores[name] || (name === 'region' && regErrores.comuna)) {
+            const errores = validarRegistro(nuevo, REGIONES);
+            setRegErrores((prev) => {
+                const siguiente = { ...prev, [name]: errores[name] };
+                if (name === 'region') siguiente.comuna = undefined;
+                return siguiente;
+            });
+        }
+    };
+
+    const validarAlSalir = (e) => {
+        const { name } = e.target;
+        const errores = validarRegistro(regForm, REGIONES);
+        setRegErrores((prev) => ({ ...prev, [name]: errores[name] }));
+    };
+
     const handleRegistro = async (e) => {
         e.preventDefault();
         setError('');
-        const nuevosErrores = {};
-        const runLimpio = (regForm.run || '').replace(/[.\-\s]/g, '').trim();
-        if (!RUN_REGEX.test(runLimpio)) {
-            nuevosErrores.run = 'Ingresa un RUN válido sin puntos ni guión (8 a 9 caracteres, ej: 12345678K).';
-        }
-        if (!(regForm.nombre || '').trim()) {
-            nuevosErrores.nombre = 'El nombre es obligatorio.';
-        }
-        if (!(regForm.apellidos || '').trim()) {
-            nuevosErrores.apellidos = 'Los apellidos son obligatorios.';
-        }
-        if (!EMAIL_REGEX.test((regForm.email || '').trim())) {
-            nuevosErrores.email = 'Ingresa un correo con formato y dominio válido (ej: nombre@dominio.cl).';
-        }
-        if (!regForm.password || regForm.password.length < 6) {
-            nuevosErrores.password = 'La contraseña debe tener al menos 6 caracteres.';
-        }
-        if (Object.keys(nuevosErrores).length > 0) {
-            setErroresCampo(nuevosErrores);
-            return;
-        }
-        setErroresCampo({});
-        const res = await registrarse({ ...regForm, run: runLimpio });
+        const errores = validarRegistro(regForm, REGIONES);
+        setRegErrores(errores);
+        if (Object.keys(errores).length > 0) return;
+        const res = await registrarse({ ...regForm, run: limpiarRun(regForm.run) });
         if (!res.ok) {
             setError(res.error);
             return;
@@ -144,7 +138,6 @@ const Login = () => {
                         <Formulario
                             campos={CAMPOS_LOGIN}
                             valores={loginForm}
-                            errores={erroresCampo}
                             onChange={(e) => setLoginForm({ ...loginForm, [e.target.name]: e.target.value })}
                             onSubmit={handleLogin}
                             gap="20px"
@@ -154,8 +147,10 @@ const Login = () => {
                         <Formulario
                             campos={CAMPOS_REGISTRO}
                             valores={regForm}
-                            errores={erroresCampo}
-                            onChange={(e) => setRegForm({ ...regForm, [e.target.name]: e.target.value })}
+                            onChange={cambiarRegistro}
+                            onBlur={validarAlSalir}
+                            errores={regErrores}
+                            opciones={{ region: NOMBRES_REGIONES, comuna: comunasDe(regForm.region) }}
                             onSubmit={handleRegistro}
                             gap="15px"
                             textoBoton="Registrarme"

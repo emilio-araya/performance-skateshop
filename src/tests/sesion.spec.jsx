@@ -72,11 +72,13 @@ describe('Shared session (ProveedorSesion)', () => {
         renderEn('/login');
         fireEvent.click(screen.getByRole('button', { name: 'Crear Cuenta' }));
         const llenar = (label, valor) => fireEvent.change(screen.getByLabelText(label), { target: { value: valor } });
-        llenar('RUN (Sin puntos ni guión)', '123456789');
+        llenar('RUN (Sin puntos ni guión)', '123456785');
         llenar('Nombre', 'Falso');
         llenar('Apellidos', 'Admin');
         llenar('Correo Electrónico', 'admin@performance.cl');
         llenar('Contraseña', 'secreto1');
+        llenar('Región', 'Región Metropolitana de Santiago');
+        llenar('Comuna', 'Santiago');
 
         fireEvent.click(screen.getByRole('button', { name: 'Registrarme' }));
 
@@ -156,17 +158,19 @@ describe('Shared session (ProveedorSesion)', () => {
         renderEn('/login');
         fireEvent.click(screen.getByRole('button', { name: 'Crear Cuenta' }));
         const llenar = (label, valor) => fireEvent.change(screen.getByLabelText(label), { target: { value: valor } });
-        llenar('RUN (Sin puntos ni guión)', '123456789');
+        llenar('RUN (Sin puntos ni guión)', '123456785');
         llenar('Nombre', 'Ana');
         llenar('Apellidos', 'Pérez');
-        llenar('Correo Electrónico', 'ana@correo.cl');
+        llenar('Correo Electrónico', 'ana@gmail.com');
         llenar('Contraseña', 'secreto1');
+        llenar('Región', 'Región Metropolitana de Santiago');
+        llenar('Comuna', 'Santiago');
 
         fireEvent.click(screen.getByRole('button', { name: 'Registrarme' }));
 
         await waitFor(() => expect(screen.getByRole('button', { name: /Ana/ })).toBeTruthy());
         const sesion = JSON.parse(localStorage.getItem('usuario_logueado'));
-        expect(sesion.email).toBe('ana@correo.cl');
+        expect(sesion.email).toBe('ana@gmail.com');
         expect(sesion.rol.toUpperCase()).toBe('CLIENTE');
         expect(sesion.password).toBeUndefined();
     });
@@ -186,7 +190,7 @@ describe('Shared session (ProveedorSesion)', () => {
         fireEvent.change(screen.getByLabelText('Correo Electrónico'), { target: { value: 'correo-invalido' } });
         fireEvent.click(screen.getByRole('button', { name: 'Registrarme' }));
 
-        expect(screen.getByText(/RUN válido/i)).toBeTruthy();
-        expect(screen.getByText(/dominio válido/i)).toBeTruthy();
+        expect(screen.getByText(/entre 8 y 9 caracteres/i)).toBeTruthy();
+        expect(screen.getByText(/formato del correo no es válido/i)).toBeTruthy();
     });
 });

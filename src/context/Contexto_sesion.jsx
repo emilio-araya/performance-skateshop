@@ -1,6 +1,17 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import { crearCuenta, validarCredenciales } from '../services/auth';
-import { getToken, setToken, removeToken, getUsuario, setUsuario as persistirUsuario, removeUsuario, getMe, refreshToken } from '../services/api';
+import {
+    getToken,
+    setToken,
+    setRefreshToken,
+    removeToken,
+    getUsuario,
+    setUsuario as persistirUsuario,
+    removeUsuario,
+    getMe,
+    refreshToken,
+    EVENTO_SESION_EXPIRADA
+} from '../services/api';
 
 const SesionContext = createContext(null);
 
@@ -29,8 +40,15 @@ export const ProveedorSesion = ({ children }) => {
                 }
             });
 
+        const manejarExpirada = () => {
+            setUsuario(null);
+            setEstadoToken(null);
+        };
+        window.addEventListener(EVENTO_SESION_EXPIRADA, manejarExpirada);
+
         return () => {
             cancelado = true;
+            window.removeEventListener(EVENTO_SESION_EXPIRADA, manejarExpirada);
         };
     }, []);
 
@@ -40,6 +58,9 @@ export const ProveedorSesion = ({ children }) => {
             if (resultado.token) {
                 setToken(resultado.token);
                 setEstadoToken(resultado.token);
+            }
+            if (resultado.refreshToken) {
+                setRefreshToken(resultado.refreshToken);
             }
             setUsuario(resultado.usuario);
         }
@@ -69,6 +90,9 @@ export const ProveedorSesion = ({ children }) => {
             if (data?.token) {
                 setToken(data.token);
                 setEstadoToken(data.token);
+            }
+            if (data?.refreshToken) {
+                setRefreshToken(data.refreshToken);
             }
             if (data?.usuario) {
                 persistirUsuario(data.usuario);

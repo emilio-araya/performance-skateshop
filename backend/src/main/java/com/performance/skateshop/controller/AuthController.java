@@ -2,12 +2,14 @@ package com.performance.skateshop.controller;
 
 import com.performance.skateshop.dto.LoginRequestDto;
 import com.performance.skateshop.dto.LoginResponseDto;
+import com.performance.skateshop.dto.RefreshRequestDto;
 import com.performance.skateshop.dto.RegistroRequestDto;
 import com.performance.skateshop.model.Rol;
 import com.performance.skateshop.model.Usuario;
 import com.performance.skateshop.security.JwtService;
 import com.performance.skateshop.security.UsuarioPrincipal;
 import com.performance.skateshop.service.UsuarioService;
+import io.jsonwebtoken.JwtException;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
@@ -58,7 +60,7 @@ public class AuthController {
         Usuario usuario = usuarioService.buscarPorEmail(request.getEmail())
                 .orElseThrow(() -> new IllegalStateException("Usuario autenticado no encontrado"));
 
-        return ResponseEntity.ok(new LoginResponseDto(jwtService.generarToken(usuario), usuario));
+        return ResponseEntity.ok(emitirRespuestaAuth(usuario));
     }
 
     @PostMapping("/register")
@@ -82,7 +84,7 @@ public class AuthController {
 
         Usuario creado = usuarioService.guardar(usuario);
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(new LoginResponseDto(jwtService.generarToken(creado), creado));
+                .body(emitirRespuestaAuth(creado));
     }
 
     @GetMapping("/me")
@@ -97,14 +99,39 @@ public class AuthController {
     }
 
     @PostMapping("/refresh")
-    @Operation(summary = "Renovar token JWT del usuario autenticado")
+    @Operation(summary = "Renovar token JWT usando refreshToken en el cuerpo o Bearer token vigente")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Token renovado"),
             @ApiResponse(responseCode = "401", description = "Token ausente, inválido o expirado")
     })
-    public ResponseEntity<LoginResponseDto> refresh(Authentication authentication) {
-        UsuarioPrincipal principal = (UsuarioPrincipal) authentication.getPrincipal();
-        Usuario usuario = principal.getUsuario();
-        return ResponseEntity.ok(new LoginResponseDto(jwtService.generarToken(usuario), usuario));
+    public ResponseEntity<?> refresh(@RequestBody(required = false) RefreshRequestDto body,
+                                     Authentication authentication) {
+        if (body != null && body.getRefreshToken() != null && !body.getRefreshToken().isBlank()) {
+            try {
+                String email = jwtService.extraerEmailDeRefresh(body.getRefreshToken());
+                Usuario usuario = usuarioService.buscarPorEmail(email)
+                        .orElseThrow(() -> new JwtException("Usuario no encontrado"));
+                return ResponseEntity.ok(emitirRespuestaAuth(usuario));
+            } catch (JwtException | IllegalArgumentException e) {
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                        .body(Map.of("error", "Refresh token inválido o expirado."));
+            }
+        }
+
+        if (authentication != null && authentication.getPrincipal() instanceof UsuarioPrincipal principal) {
+            return ResponseEntity.ok(emitirRespuestaAuth(principal.getUsuario()));
+        }
+
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .body(Map.of("error", "No autenticado o refresh token ausente."));
+    }
+
+    private LoginResponseDto emitirRespuestaAuth(Usuario usuario) {
+        return new LoginResponseDto(
+                jwtService.generarToken(usuario),
+                jwtService.generarRefreshToken(usuario),
+                jwtService.getExpirationSeconds(),
+                usuario
+        );
     }
 }

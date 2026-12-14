@@ -2,7 +2,10 @@
 export const API_BASE = import.meta.env?.VITE_API_URL || 'http://localhost:8080/api/v1';
 
 const CLAVE_TOKEN = 'auth_token';
+const CLAVE_REFRESH = 'auth_refresh_token';
 const CLAVE_SESION = 'usuario_logueado';
+
+export const EVENTO_SESION_EXPIRADA = 'sesion-expirada';
 
 export const getToken = () => {
     try {
@@ -22,9 +25,28 @@ export const setToken = (token) => {
     } catch {}
 };
 
+export const getRefreshToken = () => {
+    try {
+        return localStorage.getItem(CLAVE_REFRESH) || null;
+    } catch {
+        return null;
+    }
+};
+
+export const setRefreshToken = (refreshToken) => {
+    try {
+        if (refreshToken) {
+            localStorage.setItem(CLAVE_REFRESH, refreshToken);
+        } else {
+            localStorage.removeItem(CLAVE_REFRESH);
+        }
+    } catch {}
+};
+
 export const removeToken = () => {
     try {
         localStorage.removeItem(CLAVE_TOKEN);
+        localStorage.removeItem(CLAVE_REFRESH);
     } catch {}
 };
 
@@ -53,10 +75,47 @@ export const removeUsuario = () => {
     } catch {}
 };
 
-export async function apiFetch(endpoint, options = {}) {
-    const url = endpoint.startsWith('http')
-        ? endpoint
-        : `${API_BASE}${endpoint.startsWith('/') ? '' : '/'}${endpoint}`;
+const construirUrl = (endpoint) => (endpoint.startsWith('http')
+    ? endpoint
+    : `${API_BASE}${endpoint.startsWith('/') ? '' : '/'}${endpoint}`);
+
+let renovacionEnCurso = null;
+const esEndpointDeAuth = (endpoint) => /\/auth\/(login|register|refresh)/.test(endpoint);
+
+export async function refrescarToken() {
+    const rt = getRefreshToken();
+    if (!rt) return false;
+    if (!renovacionEnCurso) {
+        renovacionEnCurso = (async () => {
+            try {
+                const res = await fetch(construirUrl('/auth/refresh'), {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ refreshToken: rt })
+                });
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const data = await res.json();
+                setToken(data.token);
+                if (data.refreshToken) setRefreshToken(data.refreshToken);
+                if (data.usuario) setUsuario(data.usuario);
+                return true;
+            } catch {
+                removeToken();
+                removeUsuario();
+                try {
+                    window.dispatchEvent(new Event(EVENTO_SESION_EXPIRADA));
+                } catch {}
+                return false;
+            } finally {
+                renovacionEnCurso = null;
+            }
+        })();
+    }
+    return renovacionEnCurso;
+}
+
+export async function apiFetch(endpoint, options = {}, reintento = true) {
+    const url = construirUrl(endpoint);
 
     const headers = {
         'Content-Type': 'application/json',
@@ -73,10 +132,21 @@ export async function apiFetch(endpoint, options = {}) {
         headers
     });
 
+    if (res.status === 401 && reintento && token && !esEndpointDeAuth(endpoint) && getRefreshToken()) {
+        const renovado = await refrescarToken();
+        if (renovado) {
+            const { Authorization: _viejo, authorization: _viejo2, ...resto } = options.headers || {};
+            return apiFetch(endpoint, { ...options, headers: resto }, false);
+        }
+    }
+
     if (!res.ok) {
-        if (res.status === 401 && !endpoint.includes('/auth/login') && !endpoint.includes('/auth/register')) {
+        if (res.status === 401 && !esEndpointDeAuth(endpoint)) {
             removeToken();
             removeUsuario();
+            try {
+                window.dispatchEvent(new Event(EVENTO_SESION_EXPIRADA));
+            } catch {}
         }
         let errorData = null;
         try {
@@ -110,10 +180,10 @@ export const login = async (email, password) => {
     });
 };
 
-export const register = async ({ run, nombre, apellidos, email, password }) => {
+export const register = async ({ run, nombre, apellidos, email, password, region, comuna, direccion }) => {
     return apiFetch('/auth/register', {
         method: 'POST',
-        body: JSON.stringify({ run, nombre, apellidos, email, password })
+        body: JSON.stringify({ run, nombre, apellidos, email, password, region, comuna, direccion })
     });
 };
 
@@ -121,9 +191,10 @@ export const getMe = async () => {
     return apiFetch('/auth/me');
 };
 
-export const refreshToken = async () => {
+export const refreshToken = async (rt = getRefreshToken()) => {
     return apiFetch('/auth/refresh', {
-        method: 'POST'
+        method: 'POST',
+        body: rt ? JSON.stringify({ refreshToken: rt }) : undefined
     });
 };
 

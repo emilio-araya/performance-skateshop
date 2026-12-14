@@ -1016,3 +1016,26 @@ a {
     line-height: 1.7;
     text-align: left;
 }
+
+/* --- VALIDACIONES DEL REGISTRO (mensajes junto a cada campo) --- */
+.login-container .form-group select {
+    width: 100%;
+    background-color: var(--bg-color);
+    border: 1px solid #333333;
+    color: #ffffff;
+    padding: 11px 14px;
+    border-radius: 4px;
+    font-size: 0.95rem;
+}
+
+.login-container .form-group input.is-invalid,
+.login-container .form-group select.is-invalid {
+    border-color: #ff4a57;
+}
+
+.campo-error {
+    color: #ff6b76;
+    font-size: 0.82rem;
+    margin-top: 4px;
+    text-align: left;
+}

@@ -20,6 +20,7 @@ import org.springframework.test.web.servlet.MvcResult;
 
 import java.time.Instant;
 import java.util.Date;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -411,6 +412,37 @@ class SecurityIntegrationTest {
                         .header("Authorization", bearer(token)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.token").isNotEmpty())
+                .andExpect(jsonPath("$.refreshToken").isNotEmpty())
+                .andExpect(jsonPath("$.expiraEn").isNumber())
+                .andExpect(jsonPath("$.usuario.email").value(CLIENTE));
+    }
+
+    @Test
+    void refreshTokenDedicadoRenuevaAccesoYNoSirveComoBearer() throws Exception {
+        MvcResult loginRes = mockMvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "email", CLIENTE,
+                                "password", CLIENTE_PASS))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.refreshToken").isNotEmpty())
+                .andReturn();
+
+        String refreshToken = objectMapper.readTree(loginRes.getResponse().getContentAsString())
+                .get("refreshToken").asText();
+
+        // Un refresh token no puede usarse para acceder a endpoints protegidos
+        mockMvc.perform(get("/api/v1/auth/me")
+                        .header("Authorization", bearer(refreshToken)))
+                .andExpect(status().isUnauthorized());
+
+        // Pero sí renueva la sesión en /api/v1/auth/refresh
+        mockMvc.perform(post("/api/v1/auth/refresh")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("refreshToken", refreshToken))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.token").isNotEmpty())
+                .andExpect(jsonPath("$.refreshToken").isNotEmpty())
                 .andExpect(jsonPath("$.usuario.email").value(CLIENTE));
     }
 

@@ -1,0 +1,16 @@
+# MySQL local para el perfil "mysql".
+#   docker compose -f docker-compose.mysql.yml up -d
+#   SPRING_PROFILES_ACTIVE=mysql DB_PASSWORD=skate123 mvn spring-boot:run
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: skateshop-mysql
+    environment:
+      MYSQL_DATABASE: skateshopdb
+      MYSQL_ROOT_PASSWORD: skate123
+    ports:
+      - "3306:3306"
+    volumes:
+      - skateshop-mysql-data:/var/lib/mysql
+volumes:
+  skateshop-mysql-data:
